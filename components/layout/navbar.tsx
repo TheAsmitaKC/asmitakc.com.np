@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { HashLink } from "@/components/ui/hash-link";
 import { Menu, X } from "lucide-react";
 import { navLinks } from "@/lib/nav";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
@@ -68,33 +69,33 @@ export function Navbar({ initials, name }: NavbarProps) {
         {/* Desktop links */}
         <div className="hidden items-center gap-8 md:flex">
           {navLinks.map((link) => (
-            <Link
+            <HashLink
               key={link.href}
               href={link.href}
               className="text-sm font-medium text-muted-foreground transition-colors duration-200 ease-standard hover:text-foreground"
             >
               {link.label}
-            </Link>
+            </HashLink>
           ))}
           <div className="flex items-center gap-2">
             <ThemeToggle />
-            <Link
+            <HashLink
               href="/#contact"
               className={cn(buttonVariants({ variant: "default" }))}
             >
               Get in touch
-            </Link>
+            </HashLink>
           </div>
         </div>
 
         {/* Mobile controls — the primary CTA stays visible in the bar. */}
         <div className="flex items-center gap-1 md:hidden">
-          <Link
+          <HashLink
             href="/#contact"
             className={cn(buttonVariants({ variant: "default", size: "sm" }))}
           >
             Get in touch
-          </Link>
+          </HashLink>
           <Button
             variant="ghost"
             size="icon"
@@ -117,14 +118,14 @@ export function Navbar({ initials, name }: NavbarProps) {
       >
         <div className="gfs-container flex flex-col py-6">
           {navLinks.map((link) => (
-            <Link
+            <HashLink
               key={link.href}
               href={link.href}
               onClick={() => setMobileOpen(false)}
               className="border-b border-outline-variant py-4 text-lg text-foreground"
             >
               {link.label}
-            </Link>
+            </HashLink>
           ))}
           <div className="pt-6">
             <ThemeToggle />

@@ -5,15 +5,19 @@ import { Reveal } from "@/components/ui/reveal";
 import { BLOG_SITE_URL, type BlogPost } from "@/lib/blog";
 
 export function BlogSection({
+  latest,
   mostViewed,
   mostLiked,
   tone = "surface",
 }: {
+  latest: BlogPost[];
   mostViewed: BlogPost[];
   mostLiked: BlogPost[];
   tone?: SectionTone;
 }) {
-  if (mostViewed.length === 0 && mostLiked.length === 0) return null;
+  if (latest.length === 0 && mostViewed.length === 0 && mostLiked.length === 0) {
+    return null;
+  }
 
   return (
     <Section
@@ -29,7 +33,11 @@ export function BlogSection({
       }
     >
       <Reveal>
-        <BlogShowcase mostViewed={mostViewed} mostLiked={mostLiked} />
+        <BlogShowcase
+          latest={latest}
+          mostViewed={mostViewed}
+          mostLiked={mostLiked}
+        />
       </Reveal>
     </Section>
   );

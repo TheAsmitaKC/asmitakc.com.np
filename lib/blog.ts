@@ -126,17 +126,21 @@ async function getCategoryNames(): Promise<Map<string, string>> {
   return new Map((page?.items ?? []).map((c) => [c.id, c.name]));
 }
 
-/** Most viewed and most liked posts, fetched in parallel. */
-export async function getPopularPosts(limit = 5): Promise<{
+/** Latest, most viewed and most liked posts, fetched in parallel. */
+export async function getBlogPosts(limit = 5): Promise<{
+  latest: BlogPost[];
   mostViewed: BlogPost[];
   mostLiked: BlogPost[];
 }> {
-  const [viewed, liked, categories] = await Promise.all([
+  const [latest, viewed, liked, categories] = await Promise.all([
+    // The public listing is published-only and newest first.
+    getJson<{ items: ApiPost[] }>(`/posts?page=1&page_size=${limit}`),
     getJson<ApiPost[]>(`/posts/most-viewed?limit=${limit}`),
     getJson<ApiPost[]>(`/posts/most-liked?limit=${limit}`),
     getCategoryNames(),
   ]);
   return {
+    latest: (latest?.items ?? []).map((p) => toBlogPost(p, categories)),
     mostViewed: (viewed ?? []).map((p) => toBlogPost(p, categories)),
     mostLiked: (liked ?? []).map((p) => toBlogPost(p, categories)),
   };

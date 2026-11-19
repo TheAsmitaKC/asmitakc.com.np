@@ -6,7 +6,7 @@ import { SkillsSection } from "@/components/sections/skills";
 import { Section, type SectionTone } from "@/components/layout/section";
 import { ContactForm } from "@/components/sections/contact-form";
 import { BlogSection } from "@/components/sections/blog";
-import { getPopularPosts } from "@/lib/blog";
+import { getBlogPosts } from "@/lib/blog";
 import {
   getProfile,
   getExperienceGroups,
@@ -25,7 +25,7 @@ export default async function Home() {
       getActiveProjects(),
       getEducation(),
       getSkillGroups(),
-      getPopularPosts(),
+      getBlogPosts(),
     ]);
 
   if (!profile) return null;
@@ -83,6 +83,7 @@ export default async function Home() {
       ))}
 
       <BlogSection
+        latest={posts.latest}
         mostViewed={posts.mostViewed}
         mostLiked={posts.mostLiked}
         tone={toneAt(afterGroups)}

@@ -2,15 +2,16 @@
 
 import { useId, useRef, useState } from "react";
 import Image from "next/image";
-import { Clock, Eye, Heart } from "lucide-react";
+import { Clock, Eye, Heart, Sparkles } from "lucide-react";
 import type { BlogPost } from "@/lib/blog";
 import { cn } from "@/lib/utils";
 
-type Metric = "views" | "likes";
+type Metric = "latest" | "views" | "likes";
 
-const TABS: { metric: Metric; label: string }[] = [
-  { metric: "views", label: "Most read" },
-  { metric: "likes", label: "Most liked" },
+const TABS: { metric: Metric; label: string; Icon: typeof Eye }[] = [
+  { metric: "latest", label: "Latest", Icon: Sparkles },
+  { metric: "views", label: "Most read", Icon: Eye },
+  { metric: "likes", label: "Most liked", Icon: Heart },
 ];
 
 // Pinned to UTC so the server and browser render the same string.
@@ -24,26 +25,29 @@ const dateFormat = new Intl.DateTimeFormat("en-US", {
 const numberFormat = new Intl.NumberFormat("en-US", { notation: "compact" });
 
 /**
- * Popular posts, switchable between most read and most liked. The top post
- * gets a cover-image feature card; the rest form a ranked list beside it.
+ * Blog posts, switchable between latest, most read and most liked. The top
+ * post gets a cover-image feature card; the rest form a list beside it
+ * (ranked for the popularity tabs).
  */
 export function BlogShowcase({
+  latest,
   mostViewed,
   mostLiked,
 }: {
+  latest: BlogPost[];
   mostViewed: BlogPost[];
   mostLiked: BlogPost[];
 }) {
   const baseId = useId();
-  const tabs = TABS.filter(({ metric }) =>
-    (metric === "views" ? mostViewed : mostLiked).length > 0,
-  );
-  const [active, setActive] = useState<Metric>(tabs[0]?.metric ?? "views");
+  const postsFor = (metric: Metric) =>
+    metric === "latest" ? latest : metric === "views" ? mostViewed : mostLiked;
+  const tabs = TABS.filter(({ metric }) => postsFor(metric).length > 0);
+  const [active, setActive] = useState<Metric>(tabs[0]?.metric ?? "latest");
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   if (tabs.length === 0) return null;
 
-  const posts = active === "views" ? mostViewed : mostLiked;
+  const posts = postsFor(active);
   const [featured, ...rest] = posts;
 
   // Roving focus per the WAI-ARIA tabs pattern: arrows move and select.
@@ -66,10 +70,10 @@ export function BlogShowcase({
       {tabs.length > 1 && (
         <div
           role="tablist"
-          aria-label="Popular posts"
+          aria-label="Blog posts"
           className="mb-8 inline-flex rounded-full bg-surface-sunken p-1"
         >
-          {tabs.map(({ metric, label }, i) => {
+          {tabs.map(({ metric, label, Icon }, i) => {
             const selected = metric === active;
             return (
               <button
@@ -92,11 +96,7 @@ export function BlogShowcase({
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
-                {metric === "views" ? (
-                  <Eye className="size-4" aria-hidden />
-                ) : (
-                  <Heart className="size-4" aria-hidden />
-                )}
+                <Icon className="size-4" aria-hidden />
                 {label}
               </button>
             );
@@ -136,7 +136,9 @@ function FeaturedPost({ post, metric }: { post: BlogPost; metric: Metric }) {
       <div className="relative aspect-[16/9] overflow-hidden bg-surface-sunken">
         <Cover post={post} sizes="(min-width: 1024px) 700px, 100vw" priority />
         <span className="absolute left-4 top-4 inline-flex h-8 items-center rounded-full bg-background/90 px-3 text-sm font-medium backdrop-blur">
-          #1 {metric === "views" ? "most read" : "most liked"}
+          {metric === "latest"
+            ? "Latest"
+            : `#1 ${metric === "views" ? "most read" : "most liked"}`}
         </span>
       </div>
       <div className="flex flex-1 flex-col p-6 sm:p-8">
@@ -169,16 +171,18 @@ function RankedPost({
       href={post.href}
       className="group -mx-3 flex items-start gap-4 rounded-2xl px-3 py-5 transition-colors duration-200 ease-standard hover:bg-surface-tinted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
-      <span
-        className="w-8 shrink-0 pt-0.5 text-2xl font-medium tabular-nums leading-none text-subtle-foreground"
-        aria-hidden
-      >
-        {String(rank).padStart(2, "0")}
-      </span>
+      {metric !== "latest" && (
+        <span
+          className="w-8 shrink-0 pt-0.5 text-2xl font-medium tabular-nums leading-none text-subtle-foreground"
+          aria-hidden
+        >
+          {String(rank).padStart(2, "0")}
+        </span>
+      )}
       <div className="min-w-0 flex-1">
         <PostEyebrow post={post} />
         <h3 className="line-clamp-2 font-medium leading-snug group-hover:text-link">
-          <span className="sr-only">Rank {rank}: </span>
+          {metric !== "latest" && <span className="sr-only">Rank {rank}: </span>}
           {post.title}
         </h3>
         <PostStats post={post} metric={metric} className="mt-2" />

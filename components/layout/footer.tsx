@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { HashLink } from "@/components/ui/hash-link";
 import { Mail } from "lucide-react";
 import { GithubIcon, LinkedinIcon } from "@/components/ui/icons";
 import type { Profile } from "@/db/schema";
@@ -110,12 +110,12 @@ export function Footer({ profile }: { profile: Profile }) {
                         {link.label}
                       </a>
                     ) : (
-                      <Link
+                      <HashLink
                         href={link.href}
                         className="text-sm text-muted-foreground transition-colors duration-200 ease-standard hover:text-foreground"
                       >
                         {link.label}
-                      </Link>
+                      </HashLink>
                     )}
                   </li>
                 ))}
