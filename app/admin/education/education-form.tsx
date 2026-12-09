@@ -1,9 +1,15 @@
+import { inputClass } from "../_components/ui";
 import type { Education } from "@/db/schema";
+import { getEducation } from "@/db/queries";
 import { saveEducation } from "../actions";
 import { Field, TextArea } from "../_components/fields";
 import { SubmitButton } from "../_components/submit-button";
 
-export function EducationForm({ education }: { education?: Education }) {
+export async function EducationForm({ education }: { education?: Education }) {
+  const defaultSortOrder = education
+    ? education.sortOrder
+    : (await getEducation()).length + 1;
+
   return (
     <form action={saveEducation} className="space-y-5">
       {education && <input type="hidden" name="id" value={education.id} />}
@@ -40,7 +46,7 @@ export function EducationForm({ education }: { education?: Education }) {
           label="Sort order"
           name="sortOrder"
           type="number"
-          defaultValue={education?.sortOrder ?? 0}
+          defaultValue={defaultSortOrder}
         />
         <Field
           label="Start date"
@@ -54,19 +60,37 @@ export function EducationForm({ education }: { education?: Education }) {
           defaultValue={education?.endDate}
           placeholder="2025-06"
         />
+        <div className="space-y-1.5">
+          <label
+            htmlFor="gradingSystem"
+            className="text-sm font-medium text-foreground"
+          >
+            Grading system
+          </label>
+          <select
+            id="gradingSystem"
+            name="gradingSystem"
+            defaultValue={education?.isPercentage ? "percentage" : "gpa"}
+            className={inputClass}
+          >
+            <option value="gpa">GPA</option>
+            <option value="percentage">Percentage</option>
+          </select>
+        </div>
         <Field
-          label="CGPA"
-          name="cgpa"
+          label="Score"
+          name="gradeValue"
           type="number"
-          defaultValue={education?.cgpa}
-          placeholder="3.51"
+          defaultValue={education?.gradeValue}
+          placeholder="3.51 or 85"
         />
         <Field
-          label="CGPA scale"
-          name="cgpaScale"
+          label="Scale"
+          name="gradeScale"
           type="number"
-          defaultValue={education?.cgpaScale}
+          defaultValue={education?.gradeScale}
           placeholder="4.0"
+          hint="Only used for GPA."
         />
       </div>
 

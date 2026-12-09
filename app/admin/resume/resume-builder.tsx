@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import {
   DndContext,
   closestCenter,
@@ -26,7 +26,7 @@ import type {
   ResumeSectionKey,
 } from "@/db/schema";
 import { saveResumeConfig } from "../actions";
-import { Card } from "../_components/ui";
+import { Card, inputClass } from "../_components/ui";
 import { SubmitButton } from "../_components/submit-button";
 
 type ExperienceGroup = {
@@ -198,6 +198,7 @@ export function ResumeBuilder({
   skillGroups: SkillGroup[];
   projects: Project[];
 }) {
+  const sectionsDndId = useId();
   const [summary, setSummary] = useState(config.summary);
   const [sections, setSections] = useState<ResumeSection[]>(config.sections);
   const [headerFields, setHeaderFields] = useState(config.headerFields);
@@ -374,7 +375,7 @@ export function ResumeBuilder({
             rows={4}
             value={summary}
             onChange={(e) => setSummary(e.target.value)}
-            className="w-full rounded-xl border border-border bg-card px-3.5 py-2.5 text-sm text-foreground shadow-sm outline-none focus:border-primary/60 focus:ring-4 focus:ring-primary/10"
+            className={inputClass}
           />
         </Card>
 
@@ -403,6 +404,7 @@ export function ResumeBuilder({
         <Card className="p-5 space-y-3">
           <p className="text-sm font-medium text-foreground">Sections</p>
           <DndContext
+            id={sectionsDndId}
             sensors={sensors}
             collisionDetection={closestCenter}
             onDragEnd={handleDragEnd}

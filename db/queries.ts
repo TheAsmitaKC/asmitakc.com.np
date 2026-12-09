@@ -1,5 +1,5 @@
 import "server-only";
-import { asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import { db } from "./index";
 import {
   profile as profileTable,
@@ -129,11 +129,34 @@ export async function getExperienceById(id: number) {
   return rows[0] ?? null;
 }
 
+/**
+ * `cover_image` held a single nullable URL before it became a jsonb gallery.
+ * Rows written before the 0002 migration still come back as null or a bare
+ * string, so coerce here rather than guarding at every render site.
+ */
+function withImages<T extends { images: string[] }>(row: T): T {
+  const raw: unknown = row.images;
+  if (Array.isArray(raw)) return row;
+  return { ...row, images: typeof raw === "string" && raw ? [raw] : [] };
+}
+
+/** Every project, drafts included. For the admin and the resume builder. */
 export async function getProjects() {
-  return db
+  const rows = await db
     .select()
     .from(projectsTable)
     .orderBy(asc(projectsTable.sortOrder), asc(projectsTable.id));
+  return rows.map(withImages);
+}
+
+/** Projects switched on for the public site. */
+export async function getActiveProjects() {
+  const rows = await db
+    .select()
+    .from(projectsTable)
+    .where(eq(projectsTable.isActive, true))
+    .orderBy(asc(projectsTable.sortOrder), asc(projectsTable.id));
+  return rows.map(withImages);
 }
 
 export async function getProjectCategoryList() {
@@ -148,20 +171,21 @@ export async function getProjectCategories() {
 }
 
 export async function getFeaturedProjects() {
-  return db
+  const rows = await db
     .select()
     .from(projectsTable)
-    .where(eq(projectsTable.featured, true))
+    .where(and(eq(projectsTable.featured, true), eq(projectsTable.isActive, true)))
     .orderBy(asc(projectsTable.sortOrder), asc(projectsTable.id));
+  return rows.map(withImages);
 }
 
 export async function getProjectBySlug(slug: string) {
   const rows = await db
     .select()
     .from(projectsTable)
-    .where(eq(projectsTable.slug, slug))
+    .where(and(eq(projectsTable.slug, slug), eq(projectsTable.isActive, true)))
     .limit(1);
-  return rows[0] ?? null;
+  return rows[0] ? withImages(rows[0]) : null;
 }
 
 export async function getProjectById(id: number) {
@@ -170,7 +194,7 @@ export async function getProjectById(id: number) {
     .from(projectsTable)
     .where(eq(projectsTable.id, id))
     .limit(1);
-  return rows[0] ?? null;
+  return rows[0] ? withImages(rows[0]) : null;
 }
 
 export async function getProjectCategoryByName(name: string) {

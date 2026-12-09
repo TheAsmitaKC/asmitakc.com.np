@@ -5,14 +5,15 @@ import { buttonVariants } from "@/components/ui/button-variants";
 import { getSkillCategoryList, getSkillGroups } from "@/db/queries";
 import { deleteSkillCategory, saveSkillCategory } from "../../actions";
 import { DeleteButton } from "../../_components/delete-button";
+import { FlashToast } from "../../_components/flash-toast";
 import { PageHeader, Alert, Pill, rowInputClass, inputClass } from "../../_components/ui";
 
 export default async function SkillCategoriesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; saved?: string }>;
 }) {
-  const [{ error }, categories, skillGroups] = await Promise.all([
+  const [{ error, saved }, categories, skillGroups] = await Promise.all([
     searchParams,
     getSkillCategoryList(),
     getSkillGroups(),
@@ -24,6 +25,7 @@ export default async function SkillCategoriesPage({
 
   return (
     <div>
+      {saved && <FlashToast message="Skill category saved" />}
       <Link
         href="/admin/skills"
         className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
@@ -43,7 +45,7 @@ export default async function SkillCategoriesPage({
         </Alert>
       )}
 
-      <div className="card-elevated overflow-hidden rounded-2xl border border-border bg-card">
+      <div className="overflow-hidden rounded-2xl border border-border bg-card">
         <form
           action={saveSkillCategory}
           className="flex flex-col gap-3 border-b border-border bg-muted/30 p-5 sm:flex-row sm:items-end"
@@ -55,6 +57,7 @@ export default async function SkillCategoriesPage({
             <input
               id="new-category-name"
               name="name"
+              required
               placeholder="Design Systems"
               className={inputClass}
             />
@@ -80,7 +83,7 @@ export default async function SkillCategoriesPage({
                   key={category.id}
                   className="group flex flex-col gap-2 rounded-xl border border-transparent p-2 transition-colors hover:border-border hover:bg-background/60 sm:flex-row sm:items-center sm:gap-3"
                 >
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground">
                     <FolderTree className="size-4" aria-hidden />
                   </span>
                   <form
@@ -95,6 +98,7 @@ export default async function SkillCategoriesPage({
                     <input
                       id={`category-${category.id}`}
                       name="name"
+                      required
                       defaultValue={category.name}
                       className={rowInputClass}
                     />

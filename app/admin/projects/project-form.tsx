@@ -1,13 +1,22 @@
+import { inputClass } from "../_components/ui";
 import type { Project } from "@/db/schema";
-import { getProjectCategoryList } from "@/db/queries";
+import { getProjectCategoryList, getProjects } from "@/db/queries";
 import { saveProject } from "../actions";
 import { Field, TextArea, Checkbox } from "../_components/fields";
-import { UploadField } from "../_components/upload-field";
+import { MultiUploadField } from "../_components/upload-field";
 import { SubmitButton } from "../_components/submit-button";
 
 export async function ProjectForm({ project }: { project?: Project }) {
   const categories = await getProjectCategoryList();
-  const defaultCategoryId = project?.categoryId ?? categories[0]?.id;
+  // The options carry category *names* (that is what the action looks up), so
+  // the default has to be a name too — seeding it with the id matched nothing
+  // and the browser silently fell back to the first option on every edit.
+  const defaultCategory =
+    categories.find((c) => c.id === project?.categoryId)?.name ??
+    categories[0]?.name;
+  const defaultSortOrder = project
+    ? project.sortOrder
+    : (await getProjects()).length + 1;
 
   return (
     <form action={saveProject} className="space-y-5">
@@ -28,8 +37,8 @@ export async function ProjectForm({ project }: { project?: Project }) {
           <select
             id="category"
             name="category"
-            defaultValue={defaultCategoryId}
-            className="w-full rounded-xl border border-border bg-card px-3.5 py-2.5 text-sm text-foreground shadow-sm outline-none transition-all focus:border-primary/60 focus:ring-4 focus:ring-primary/10"
+            defaultValue={defaultCategory}
+            className={inputClass}
           >
             {categories.map((category) => (
               <option key={category.id} value={category.name}>
@@ -66,7 +75,7 @@ export async function ProjectForm({ project }: { project?: Project }) {
           label="Sort order"
           name="sortOrder"
           type="number"
-          defaultValue={project?.sortOrder ?? 0}
+          defaultValue={defaultSortOrder}
         />
       </div>
 
@@ -77,6 +86,13 @@ export async function ProjectForm({ project }: { project?: Project }) {
         hint="Comma-separated."
       />
       <TextArea
+        label="Summary"
+        name="summary"
+        defaultValue={project?.summary}
+        rows={3}
+        hint="One or two sentences. Shown on the project card and under the title on the detail page."
+      />
+      <TextArea
         label="Description"
         name="description"
         defaultValue={project?.description.join("\n")}
@@ -84,14 +100,19 @@ export async function ProjectForm({ project }: { project?: Project }) {
         hint="One bullet point per line."
       />
 
-      <UploadField
-        label="Cover image"
-        name="coverImage"
+      <MultiUploadField
+        label="Images"
+        name="images"
         endpoint="imageUploader"
-        defaultUrl={project?.coverImage}
-        preview="rect"
+        defaultUrls={project?.images}
+        hint="First image is the cover. Reorder with the arrows; images show on the project detail page, not the cards."
       />
 
+      <Checkbox
+        label="Active (show on the website)"
+        name="isActive"
+        defaultChecked={project?.isActive}
+      />
       <Checkbox
         label="Feature on home page"
         name="featured"

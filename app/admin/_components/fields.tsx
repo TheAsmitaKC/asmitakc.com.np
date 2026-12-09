@@ -1,13 +1,12 @@
 import { cn } from "@/lib/utils";
-
-const inputClass =
-  "w-full rounded-xl border border-border bg-card px-3.5 py-2.5 text-sm text-foreground shadow-sm outline-none transition-all placeholder:text-muted-foreground/60 focus:border-primary/60 focus:ring-4 focus:ring-primary/10";
+import { inputClass } from "./ui";
 
 export function Field({
   label,
   name,
   defaultValue,
   type = "text",
+  step,
   required,
   placeholder,
   hint,
@@ -16,6 +15,7 @@ export function Field({
   name: string;
   defaultValue?: string | number | null;
   type?: string;
+  step?: string | number;
   required?: boolean;
   placeholder?: string;
   hint?: string;
@@ -29,6 +29,7 @@ export function Field({
         id={name}
         name={name}
         type={type}
+        step={type === "number" ? step ?? "any" : undefined}
         required={required}
         placeholder={placeholder}
         defaultValue={defaultValue ?? undefined}

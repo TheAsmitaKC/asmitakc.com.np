@@ -76,10 +76,22 @@ export const projects = pgTable("projects", {
   website: text("website"),
   playStore: text("play_store"),
   github: text("github"),
-  coverImage: text("cover_image"),
+  /**
+   * Gallery, ordered. The first entry is the cover image — the detail page
+   * slider opens on it. Column keeps its original `cover_image` name so the
+   * single-URL data it used to hold migrates in place.
+   */
+  images: jsonb("cover_image").$type<string[]>().notNull().default([]),
   technologies: jsonb("technologies").$type<string[]>().notNull().default([]),
+  /**
+   * One or two plain sentences for the project card and the detail page lead.
+   * Empty falls back to the description bullets.
+   */
+  summary: text("summary").notNull().default(""),
   description: jsonb("description").$type<string[]>().notNull().default([]),
   featured: boolean("featured").notNull().default(false),
+  /** Hidden from the public site until switched on, so drafts never leak. */
+  isActive: boolean("is_active").notNull().default(false),
   sortOrder: integer("sort_order").notNull().default(0),
 });
 
@@ -92,8 +104,9 @@ export const education = pgTable("education", {
   location: text("location").notNull().default(""),
   startDate: text("start_date").notNull().default(""),
   endDate: text("end_date").notNull().default(""),
-  cgpa: real("cgpa"),
-  cgpaScale: real("cgpa_scale"),
+  gradeValue: real("grade_value"),
+  gradeScale: real("grade_scale"),
+  isPercentage: boolean("is_percentage").notNull().default(false),
   description: text("description").notNull().default(""),
   sortOrder: integer("sort_order").notNull().default(0),
 });

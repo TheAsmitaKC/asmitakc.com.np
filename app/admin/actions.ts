@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { eq } from "drizzle-orm";
+import { eq, max } from "drizzle-orm";
 import { db } from "@/db";
 import {
   profile,
@@ -40,11 +40,29 @@ function optStr(v: FormDataEntryValue | null): string | null {
   return s.length > 0 ? s : null;
 }
 
+/**
+ * One bullet per line, but text pasted from a resume often arrives as a single
+ * line with glyph separators — split on those too, and strip leading markers.
+ */
 function lines(v: FormDataEntryValue | null): string[] {
   return str(v)
-    .split("\n")
-    .map((l) => l.trim())
+    .split(/[\n•·▪‣]+/)
+    .map((l) => l.replace(/^[-*\s]+/, "").trim())
     .filter(Boolean);
+}
+
+/** Ordered URL list, posted by MultiUploadField as a JSON array. */
+function urlList(v: FormDataEntryValue | null): string[] {
+  const raw = str(v);
+  if (!raw) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? parsed.filter((u): u is string => typeof u === "string" && u.length > 0)
+      : [];
+  } catch {
+    return [];
+  }
 }
 
 function csv(v: FormDataEntryValue | null): string[] {
@@ -119,23 +137,8 @@ export async function updateProfile(formData: FormData) {
 export async function saveExperience(formData: FormData) {
   await assertAuth();
   const id = optStr(formData.get("id"));
-  const kindName = str(formData.get("kind")) || "work";
-  let kindRow = await db
-    .select()
-    .from(experienceKinds)
-    .where(eq(experienceKinds.name, kindName))
-    .limit(1);
-
-  if (!kindRow[0]) {
-    const inserted = await db
-      .insert(experienceKinds)
-      .values({ name: kindName })
-      .returning();
-    kindRow = inserted;
-  }
-
   const values = {
-    kindId: kindRow[0].id,
+    kindId: Number(str(formData.get("kind"))),
     title: str(formData.get("title")),
     company: str(formData.get("company")),
     location: str(formData.get("location")),
@@ -155,7 +158,7 @@ export async function saveExperience(formData: FormData) {
     await db.insert(experiences).values(values);
   }
   revalidateSite();
-  redirect("/admin/experience");
+  redirect("/admin/experience?saved=1");
 }
 
 export async function deleteExperience(formData: FormData) {
@@ -169,18 +172,56 @@ export async function deleteExperience(formData: FormData) {
 export async function saveExperienceKind(formData: FormData) {
   await assertAuth();
   const id = optStr(formData.get("id"));
-  const values = {
-    name: str(formData.get("name")),
-    sortOrder: Number(str(formData.get("sortOrder"))) || 0,
-  };
+  const name = str(formData.get("name"));
+  if (!name) {
+    redirect(
+      `/admin/experience/types?error=${encodeURIComponent("Name is required.")}`,
+    );
+  }
+  // Order is set by dragging, so a rename leaves it alone and a new type
+  // joins the end of the list.
   if (id) {
     await db
       .update(experienceKinds)
-      .set(values)
+      .set({ name })
       .where(eq(experienceKinds.id, Number(id)));
   } else {
-    await db.insert(experienceKinds).values(values);
+    const [last] = await db
+      .select({ sortOrder: max(experienceKinds.sortOrder) })
+      .from(experienceKinds);
+    await db
+      .insert(experienceKinds)
+      .values({ name, sortOrder: (last?.sortOrder ?? -1) + 1 });
   }
+  revalidateSite();
+  revalidatePath("/admin/experience");
+  revalidatePath("/admin/experience/types");
+  redirect("/admin/experience/types?saved=1");
+}
+
+export async function renameExperienceKind(id: number, name: string) {
+  await assertAuth();
+  const trimmed = name.trim();
+  if (!trimmed) throw new Error("Name is required.");
+  await db
+    .update(experienceKinds)
+    .set({ name: trimmed })
+    .where(eq(experienceKinds.id, id));
+  revalidateSite();
+  revalidatePath("/admin/experience");
+  revalidatePath("/admin/experience/types");
+}
+
+export async function reorderExperienceKinds(ids: number[]) {
+  await assertAuth();
+  await Promise.all(
+    ids.map((id, index) =>
+      db
+        .update(experienceKinds)
+        .set({ sortOrder: index })
+        .where(eq(experienceKinds.id, id)),
+    ),
+  );
   revalidateSite();
   revalidatePath("/admin/experience");
   revalidatePath("/admin/experience/types");
@@ -238,10 +279,12 @@ export async function saveProject(formData: FormData) {
     website: optStr(formData.get("website")),
     playStore: optStr(formData.get("playStore")),
     github: optStr(formData.get("github")),
-    coverImage: optStr(formData.get("coverImage")),
+    images: urlList(formData.get("images")),
     technologies: csv(formData.get("technologies")),
+    summary: str(formData.get("summary")),
     description: lines(formData.get("description")),
     featured: formData.get("featured") === "on",
+    isActive: formData.get("isActive") === "on",
     sortOrder: Number(str(formData.get("sortOrder"))) || 0,
   };
   if (id) {
@@ -272,21 +315,73 @@ export async function reorderProjects(ids: number[]) {
   revalidatePath("/admin/projects");
 }
 
+export async function setProjectFlag(
+  id: number,
+  flag: "isActive" | "featured",
+  value: boolean,
+) {
+  await assertAuth();
+  await db
+    .update(projects)
+    .set({ [flag]: value })
+    .where(eq(projects.id, id));
+  revalidateSite();
+  revalidatePath("/admin/projects");
+}
+
 export async function saveProjectCategory(formData: FormData) {
   await assertAuth();
   const id = optStr(formData.get("id"));
-  const values = {
-    name: str(formData.get("name")),
-    sortOrder: Number(str(formData.get("sortOrder"))) || 0,
-  };
+  const name = str(formData.get("name"));
+  if (!name) {
+    redirect(
+      `/admin/projects/categories?error=${encodeURIComponent("Name is required.")}`,
+    );
+  }
+  // Order is set by dragging, so a rename leaves it alone and a new category
+  // joins the end of the list.
   if (id) {
     await db
       .update(projectCategories)
-      .set(values)
+      .set({ name })
       .where(eq(projectCategories.id, Number(id)));
   } else {
-    await db.insert(projectCategories).values(values);
+    const [last] = await db
+      .select({ sortOrder: max(projectCategories.sortOrder) })
+      .from(projectCategories);
+    await db
+      .insert(projectCategories)
+      .values({ name, sortOrder: (last?.sortOrder ?? -1) + 1 });
   }
+  revalidateSite();
+  revalidatePath("/admin/projects");
+  revalidatePath("/admin/projects/categories");
+  redirect("/admin/projects/categories?saved=1");
+}
+
+export async function renameProjectCategory(id: number, name: string) {
+  await assertAuth();
+  const trimmed = name.trim();
+  if (!trimmed) throw new Error("Name is required.");
+  await db
+    .update(projectCategories)
+    .set({ name: trimmed })
+    .where(eq(projectCategories.id, id));
+  revalidateSite();
+  revalidatePath("/admin/projects");
+  revalidatePath("/admin/projects/categories");
+}
+
+export async function reorderProjectCategories(ids: number[]) {
+  await assertAuth();
+  await Promise.all(
+    ids.map((id, index) =>
+      db
+        .update(projectCategories)
+        .set({ sortOrder: index })
+        .where(eq(projectCategories.id, id)),
+    ),
+  );
   revalidateSite();
   revalidatePath("/admin/projects");
   revalidatePath("/admin/projects/categories");
@@ -319,8 +414,9 @@ export async function deleteProjectCategory(formData: FormData) {
 export async function saveEducation(formData: FormData) {
   await assertAuth();
   const id = optStr(formData.get("id"));
-  const cgpa = str(formData.get("cgpa"));
-  const cgpaScale = str(formData.get("cgpaScale"));
+  const isPercentage = str(formData.get("gradingSystem")) === "percentage";
+  const gradeValue = str(formData.get("gradeValue"));
+  const gradeScale = str(formData.get("gradeScale"));
   const values = {
     degree: str(formData.get("degree")),
     institution: str(formData.get("institution")),
@@ -329,8 +425,9 @@ export async function saveEducation(formData: FormData) {
     location: str(formData.get("location")),
     startDate: str(formData.get("startDate")),
     endDate: str(formData.get("endDate")),
-    cgpa: cgpa ? Number(cgpa) : null,
-    cgpaScale: cgpaScale ? Number(cgpaScale) : null,
+    gradeValue: gradeValue ? Number(gradeValue) : null,
+    gradeScale: !isPercentage && gradeScale ? Number(gradeScale) : null,
+    isPercentage,
     description: str(formData.get("description")),
     sortOrder: Number(str(formData.get("sortOrder"))) || 0,
   };
@@ -391,6 +488,11 @@ export async function saveSkillCategory(formData: FormData) {
     name: str(formData.get("name")),
     sortOrder: Number(str(formData.get("sortOrder"))) || 0,
   };
+  if (!values.name) {
+    redirect(
+      `/admin/skills/categories?error=${encodeURIComponent("Name is required.")}`,
+    );
+  }
   if (id) {
     await db
       .update(skillCategories)
@@ -402,7 +504,7 @@ export async function saveSkillCategory(formData: FormData) {
   revalidateSite();
   revalidatePath("/admin/skills");
   revalidatePath("/admin/skills/categories");
-  redirect("/admin/skills/categories");
+  redirect("/admin/skills/categories?saved=1");
 }
 
 export async function deleteSkillCategory(formData: FormData) {
